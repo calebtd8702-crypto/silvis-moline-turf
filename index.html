@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Silvis + Moline Turf</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+<style>
+:root{--surface:#fff;--ink:#202124;--muted:#5F6368;--line:#E3E1DC;--accent:#2E77E5;
+  --avail:#2FA24B;--has:#2E77E5;--wait:#9AA0A6;--none:#DADCE0;
+  --nothome:#F4B400;--callback:#8E44AD;--notint:#E53935;--chipbg:#F1F3F4;--shadow:0 4px 16px rgba(32,33,36,.22)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;position:fixed;inset:0;overflow:hidden;color:var(--ink);font:400 15px/1.4 Roboto,system-ui,sans-serif;background:#E5E3DD}
+#map{position:fixed;inset:0}
+#top{position:fixed;top:0;left:0;right:0;z-index:1200;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;
+  background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 1px 4px rgba(32,33,36,.08)}
+#top .row1{display:flex;align-items:center;gap:8px}
+#top .t{flex:1;min-width:0}
+#top h1{font:700 18px/1.15 Roboto,sans-serif;margin:0}
+#top .sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{text-align:center;background:var(--chipbg);border-radius:10px;padding:5px 8px;font-variant-numeric:tabular-nums;min-width:52px}
+.pill b{display:block;font:700 15px/1.15 Roboto,sans-serif}
+.pill span{font-size:8.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+#cA{color:var(--avail)} #cH{color:var(--has)} #cW{color:var(--muted)}
+#chips{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
+#dispositionControls{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--muted);font-size:13px}
+#dispositionFilter{min-height:36px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:500 16px/1 Roboto,system-ui,sans-serif}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;
+  padding:7px 12px;font:500 12.5px/1 Roboto,sans-serif;cursor:pointer;touch-action:manipulation;display:flex;gap:6px;align-items:center}
+.chip i{width:10px;height:10px;border-radius:50%}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+#baseToggle,#locBtn{position:fixed;right:10px;z-index:1100;border:0;cursor:pointer;background:var(--surface);color:var(--ink);
+  border-radius:10px;box-shadow:0 1px 6px rgba(32,33,36,.25);padding:9px 12px;font:500 12.5px/1 Roboto,sans-serif}
+#legend{position:fixed;left:10px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:1100;display:grid;grid-template-columns:auto auto;gap:3px 12px;
+  background:rgba(255,255,255,.93);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:10.5px;color:var(--muted)}
+#legend span{display:flex;align-items:center;gap:6px}
+.dot{width:11px;height:11px;border-radius:50%;flex:none;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(32,33,36,.2)}
+#card{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:1300;background:var(--surface);
+  border-radius:16px;box-shadow:var(--shadow);padding:12px 14px;transform:translateY(130%);transition:transform .2s ease;visibility:hidden}
+#card.open{transform:none;visibility:visible}
+#card .addr{font:700 18px/1.25 Roboto,sans-serif;padding-right:36px}
+#card .st{font-size:13px;font-weight:500;margin-top:2px}
+#card .close{position:absolute;top:8px;right:8px;border:0;background:var(--chipbg);color:var(--muted);width:32px;height:32px;border-radius:50%;font-size:15px}
+#card a{color:var(--accent);font-size:13px;text-decoration:none}
+.dispos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.dispo{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:500 14px/1 Roboto,sans-serif;border-radius:12px;
+  padding:12px 6px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;touch-action:manipulation}
+.dispo i{width:11px;height:11px;border-radius:50%}
+.dispo.on{color:#fff}
+#card{max-height:calc(100dvh - 128px);overflow:auto;overscroll-behavior:contain}
+#card label{display:block;margin-top:10px;font-size:13px;font-weight:700}
+#cNote{display:block;width:100%;min-height:62px;max-height:120px;resize:vertical;margin:4px 0;
+  padding:7px 9px;border:1px solid #a9adb3;border-radius:8px;color:var(--ink);background:var(--surface);font:400 16px/1.3 Roboto,system-ui,sans-serif}
+#noteStatus{font-size:11px;color:var(--muted)}
+#routeControls,#routeNav{display:flex;align-items:center;gap:8px;margin-top:8px}
+#routeSelect{flex:1;min-width:0;max-width:100%;font:500 14px Roboto,system-ui,sans-serif}
+#routeControls button,#routeSelect,#routeNav button,#repStatus button,#leadList button{min-height:36px;padding:5px 8px;border:1px solid #a9adb3;border-radius:8px;
+  background:var(--surface);color:var(--ink)}
+#routeNav button:disabled{opacity:.45}
+#stopLabel{flex:1;text-align:center;font-size:13px;color:var(--muted)}
+#repStatus{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:5px}
+#routeDetail{font-size:11px;color:var(--muted);flex:1}
+#repStatus button{min-height:29px;font-size:12px}
+#toggleCustomers i{display:inline-block;background:var(--has);margin-right:4px;vertical-align:baseline}
+#toggleCustomers[aria-pressed="false"] i{background:#fff}
+#leadList{position:fixed;top:0;right:0;bottom:0;width:min(100%,420px);z-index:1400;display:flex;flex-direction:column;
+  background:var(--surface);box-shadow:var(--shadow);padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 10px)}
+#leadList .list-head{display:flex;align-items:center;justify-content:space-between}
+#leadList h2{font-size:19px;margin:0}
+#addressSearch{width:100%;margin:10px 0 6px;padding:10px;border:1px solid #a9adb3;border-radius:8px;font-size:16px}
+#leadListBody{overflow:auto;overscroll-behavior:contain}
+#leadListBody h3{margin:0;padding:10px 0 5px;font-size:14px}
+#leadListBody .lead-row{display:flex;gap:8px;align-items:center;width:100%;text-align:left;border-width:0 0 1px;border-radius:0;border-color:var(--line)}
+.lead-row small{margin-left:auto;color:var(--muted)}
+.lead-row .stop-sequence{min-width:22px;color:var(--muted);font-variant-numeric:tabular-nums}
+.leaflet-tooltip.stop-number{padding:0;border:0;box-shadow:none;background:none;color:#fff;font-size:9px;font-weight:700;pointer-events:none}
+.leaflet-tooltip.stop-number::before{display:none}
+.area-number{border:2px solid #fff;border-radius:999px;color:#fff;
+  box-shadow:0 1px 5px #26333f70;font:700 12px/1 Roboto,system-ui,sans-serif}
+.area-number span{display:grid;place-items:center;width:100%;height:100%;border-radius:inherit;background:var(--area)}
+@media (max-width: 480px){
+  #routeControls{display:grid;grid-template-columns:1fr 1fr 1fr}
+  #routeSelect{grid-column:1/-1;width:100%}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="top">
+  <div class="row1">
+    <div class="t"><h1 id="mapTitle">Silvis + Moline Turf</h1><div class="sub" id="mapSubtitle">T-Fiber · duplex / quad / apartment knock list · Updated Dec 27, 6:32 PM CT</div></div>
+    <div class="pill"><b id="cA">–</b><span>available</span></div>
+    <div class="pill"><b id="cH">–</b><span id="customerPillLabel">have it</span></div>
+    <div class="pill"><b id="cW">–</b><span>waitlist</span></div>
+  </div>
+  <div id="chips">
+    <button class="chip" data-f="avail" aria-pressed="true"><i style="background:var(--avail)"></i>Confirmed available</button>
+    <button class="chip" data-f="likely" aria-pressed="false"><i style="background:#9CD3A8"></i>Likely available</button>
+    <button class="chip" data-f="all" aria-pressed="false">Everything</button>
+    <button class="chip" data-f="has" aria-pressed="false"><i style="background:var(--has)"></i>Has service</button>
+    <button class="chip" data-f="wait" aria-pressed="false"><i style="background:var(--wait)"></i>Waitlist</button>
+    <button class="chip" data-f="todo" aria-pressed="false">Not knocked</button>
+  </div>
+  <div id="dispositionControls" hidden>
+    <label for="dispositionFilter">Disposition</label>
+    <select id="dispositionFilter">
+      <option value="all">All doors</option>
+      <option value="unworked">No disposition</option>
+    </select>
+  </div>
+  <div id="routeControls" hidden>
+    <select id="routeSelect" aria-label="Lead batch"></select>
+    <button id="fitAll" type="button">Show all</button>
+    <button id="showLeadList" type="button">Lead list</button>
+    <button id="exportNotes" type="button">Export notes</button>
+  </div>
+  <div id="repStatus" hidden>
+    <div id="routeDetail"></div>
+    <button id="startRoute" type="button" hidden>First stop</button>
+    <button id="toggleCustomers" type="button" aria-pressed="true"><i class="dot"></i>Customers</button>
+  </div>
+</div>
+<button id="baseToggle">Map</button>
+<button id="locBtn">◎ Me</button>
+<div id="legend">
+  <span><i class="dot" style="background:var(--avail)"></i>Available — knock</span>
+  <span><i class="dot" style="background:#9CD3A8"></i>Likely available (block tested)</span>
+  <span><i class="dot" style="background:var(--has)"></i>Has T-Fiber</span>
+  <span><i class="dot" style="background:var(--wait)"></i>Waitlist</span>
+  <span><i class="dot" style="background:#C9CCD1"></i>Waitlist (block sampled)</span>
+  <span><i class="dot" style="background:#795B62"></i>No fiber</span>
+  <span><i class="dot" style="background:#A66C2E"></i>Address not found</span>
+  <span><i class="dot" style="background:#fff;box-shadow:0 0 0 1px #9AA0A6"></i>Not checked yet</span>
+</div>
+<div id="card" role="dialog" aria-live="polite">
+  <button class="close" aria-label="Close">✕</button>
+  <div class="addr" id="cAddr"></div>
+  <div class="st" id="cSt"></div>
+  <a id="cDir" target="_blank" rel="noopener">Directions ↗</a>
+  <div id="routeNav" hidden>
+    <button id="prevStop" type="button">← Previous</button>
+    <span id="stopLabel"></span>
+    <button id="nextStop" type="button">Next →</button>
+  </div>
+  <div class="dispos" id="dispos">
+    <button class="dispo" data-d="noanswer"><i style="background:var(--nothome)"></i>Not home</button>
+    <button class="dispo" data-d="callback"><i style="background:var(--callback)"></i>Go back</button>
+    <button class="dispo" data-d="notint"><i style="background:var(--notint)"></i>Not interested</button>
+    <button class="dispo" data-d="sold"><i style="background:var(--has)"></i>Sold ★</button>
+  </div>
+  <label for="cNote">Door notes</label>
+  <textarea id="cNote" maxlength="2000" rows="2" aria-describedby="noteStatus" placeholder="Add a note for this address"></textarea>
+  <div id="noteStatus" role="status">Notes stay on this browser.</div>
+</div>
+<section id="leadList" aria-labelledby="leadListTitle" hidden>
+  <div class="list-head"><h2 id="leadListTitle">All confirmed leads</h2><button id="closeLeadList" type="button">Close</button></div>
+  <input id="addressSearch" type="search" aria-label="Find an address" placeholder="Find an address">
+  <div id="leadListBody"></div>
+</section>
+<script>
+const P=[["985 22nd Ave, Silvis, IL 61282",41.487204,-90.415817,3,1,"Deer Valley Apartments (complex) \u2014 waitlist"],["703 11th Avenue B Ct, Silvis, IL 61282",41.498779,-90.420168,3,1,"duplex \u2014 waitlist"],["1001 14th St, Silvis, IL 61282",41.500051,-90.409783,1,1,"triplex \u2014 3 doors"],["617 17th Ave, Silvis, IL 61282",41.504128,-90.405884,3,1,"waitlist"],["615 17th Ave, Silvis, IL 61282",41.504153,-90.405884,3,1,"waitlist"],["533 15th Ave, Silvis, IL 61282",41.494346,-90.421141,1,1,"serviceable"],["1013 21st Ave, Silvis, IL 61282",41.488839,-90.415318,1,1,"serviceable"],["133 11th St, Silvis, IL 61282",41.510805,-90.413299,1,1,"serviceable"],["2028 7th Ave, Moline, IL 61265",41.507138,-90.507358,3,1,"Bridgeview Apartments (complex) \u2014 waitlist"],["316 17th St, Moline, IL 61265",41.508997,-90.514755,3,1,"Washington Square Apartments (complex) \u2014 waitlist"],["4619 12th Ave, Moline, IL 61265",41.500508,-90.473646,1,4,"quad-plex \u2014 4 doors (APT 1\u20134)"],["1178 26th St, Moline, IL 61265",41.500842,-90.500495,1,1,"duplex (A/B)"],["2313 18th St, Moline, IL 61265",41.489409,-90.511475,1,1,"duplex"],["1127 3rd St, Moline, IL 61265",41.501266,-90.533927,1,1,"duplex (up/down)"],["1121 14th St, Moline, IL 61265",41.501018,-90.517059,1,2,"duplex \u2014 2 doors"],["4515 34th St, Moline, IL 61265",41.468693,-90.490999,3,292,"complex"],["3425 60th St, Moline, IL 61265",41.477476,-90.457049,3,235,"complex"],["3500 70th St, Moline, IL 61265",41.478149,-90.444188,3,216,"complex"],["4700 61st Street Dr, Moline, IL 61265",41.467,-90.4565,3,192,"complex"],["2200 1st Street A, Moline, IL 61265",41.491943,-90.536132,3,97,"complex"],["3632 Pine Ridge Ct, Moline, IL 61265",41.474129,-90.475752,3,1,"complex"],["4201 22nd Ave, Moline, IL 61265",41.491696,-90.478537,3,40,"complex"],["421 19th St, Moline, IL 61265",41.509534,-90.512008,1,116,"LeClaire \u2014 116 units, ~58 open to sell (fiber in building)"],["1001 16th St, Moline, IL 61265",41.502327,-90.513179,3,1,"complex"],["1809 River Dr, Moline, IL 61265",41.509732,-90.513563,3,1,"complex"],["501 15th St, Moline, IL 61265",41.506139,-90.516302,1,34,"5&15 \u2014 34 units, open (new build)"],["2104 18th Ave, Moline, IL 61265",41.49497,-90.504818,3,1,"complex"],["3100 Avenue of the Cities, Moline, IL 61265",41.49191,-90.494018,3,1,"complex"],["2900 River Dr, Moline, IL 61265",41.514129,-90.496562,3,1,"complex"],["4200 22nd Ave, Moline, IL 61265",41.491581,-90.478535,3,1,"complex"],["1518 25th Ave, Moline, IL 61265",41.487368,-90.515404,3,1,"complex"],["54 41st Ave, Moline, IL 61265",41.490806,-90.462443,2,1,"senior-residence account"],["2106 7th Ave, Moline, IL 61265",41.507402,-90.506712,3,1,"complex"]]; // [address, lat, lon, status code, units, note]
+const ROUTES=null;
+const CITY_BOUNDS=null;
+const SHOW_PROSPECTS_AND_CUSTOMERS=false;
+const COL={0:'#DADCE0',1:'#2FA24B',2:'#2E77E5',3:'#9AA0A6',4:'#C9CCD1',5:'#DADCE0',6:'#9CD3A8',7:'#795B62',8:'#A66C2E'};
+const DCOL={noanswer:'#F4B400',callback:'#8E44AD',notint:'#E53935',sold:SHOW_PROSPECTS_AND_CUSTOMERS||CITY_BOUNDS?'#00695C':'#2E77E5'};
+const LBL={0:'Not checked yet',1:'T-Fiber AVAILABLE — knock it',2:'Already has T-Fiber',3:'Waitlist — not available yet',4:'Waitlist (block sampled)',5:'Not checked yet',6:'Likely available — knock it',7:'Fiber not available',8:'Address not found by T-Mobile'};
+const dispositionButtons=document.querySelectorAll('.dispo');
+const dispositionLabels=Object.fromEntries([...dispositionButtons].map(button=>[
+  button.dataset.d,button.textContent.replace(/\s*★$/,'').trim()
+]));
+const KEY='tfiber-silvis-moline-turf-v1';
+const NOTES_KEY='tfiber-silvis-moline-notes-v1';
+function readLocal(key){try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch(e){return {}}}
+let state=readLocal(KEY);
+const notes=readLocal(NOTES_KEY);
+const save=()=>localStorage.setItem(KEY,JSON.stringify(state));
+const isOpenProspect=p=>p[3]===1&&state[p[0]]!=='notint'&&state[p[0]]!=='sold';
+const isFieldDoor=p=>p[3]===1||p[3]===2;
+const cnt=Array(9).fill(0);P.forEach(p=>cnt[p[3]]++);
+cA.textContent=cnt[1].toLocaleString();cH.textContent=cnt[2].toLocaleString();cW.textContent=cnt[3].toLocaleString();
+if(SHOW_PROSPECTS_AND_CUSTOMERS){
+  customerPillLabel.textContent='customers';
+  cW.parentElement.hidden=true;
+  document.getElementById('chips').hidden=true;
+  const legend=document.getElementById('legend');
+  legend.innerHTML=`
+    <span><i class="dot" style="background:var(--avail)"></i>Available</span>
+    <span><i class="dot" style="background:var(--has)"></i>Customer · active or pending</span>`;
+  dispositionFilter.value='all';
+  dispositionControls.hidden=false;
+}
+if(SHOW_PROSPECTS_AND_CUSTOMERS||CITY_BOUNDS){
+  const legend=document.getElementById('legend');
+  for(const button of dispositionButtons){
+    const outcome=button.dataset.d;
+    const label=dispositionLabels[outcome];
+    button.querySelector('i').style.backgroundColor=DCOL[outcome];
+    if(SHOW_PROSPECTS_AND_CUSTOMERS)dispositionFilter.add(new Option(label,outcome));
+    const dot=document.createElement('i');
+    dot.className='dot';
+    dot.style.backgroundColor=DCOL[outcome];
+    const item=document.createElement('span');
+    item.append(dot,label);
+    legend.append(item);
+  }
+}
+const map=L.map('map',{zoomControl:false,preferCanvas:true,zoomSnap:ROUTES ? .25 : 1,zoomDelta:ROUTES ? .5 : 1}).setView([43.6666,-92.9746],13);
+const localStreets=document.getElementById('localStreetData');
+if(localStreets){
+  const fallbackPane=map.createPane('localRoads');fallbackPane.style.zIndex='190';
+  const fallbackRenderer=L.canvas({pane:'localRoads'});
+  const roadLines=JSON.parse(localStreets.textContent);
+  const style={pane:'localRoads',renderer:fallbackRenderer,interactive:false};
+  L.polyline(roadLines.local,{...style,color:'#A8ADB2',weight:1.4,opacity:.75}).addTo(map);
+  L.polyline(roadLines.major,{...style,color:'#889296',weight:2.6,opacity:.9}).addTo(map);
+  map.attributionControl.addAttribution('Street data © City of Austin, MN');
+}
+const streets=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Map © Esri'});
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,attribution:'Imagery © Esri'}).addTo(map);
+const rend=L.canvas({padding:.5,tolerance:6});
+let filter=CITY_BOUNDS?'field':'avail',sel=null;const layer=L.layerGroup().addTo(map);
+const territoryLayer=L.layerGroup().addTo(map);
+const areaLabels=L.layerGroup().addTo(map);
+const territoryPane=map.createPane('territories');territoryPane.style.zIndex='380';
+const areaColors=['#1B7A47','#A02767','#943F23','#5845A2','#826016','#266C70'];
+const routeStops=ROUTES?.map(route=>P.slice(route.first,route.first+route.count))||[];
+const stopRoute=new Map();
+routeStops.forEach((stops,route)=>stops.forEach((p,index)=>stopRoute.set(p,{route,index})));
+let activeRoute=null;
+let showCustomers=true;
+function style(p){const d=state[p[0]];const z=map.getZoom();const r=z>=17?8:z>=15?5.5:3.5;
+  const info=stopRoute.get(p);
+  const focused=info&&info.route===activeRoute;
+  const customer=(ROUTES||SHOW_PROSPECTS_AND_CUSTOMERS)&&p[3]===2;
+  if((p[3]===0||p[3]===5)&&!d&&!notes[p[0]]&&p!==sel)return {radius:Math.max(2,r-2),fillColor:'#fff',color:'#9AA0A6',weight:1,fillOpacity:.5,opacity:.7,renderer:rend};
+  const color=customer?(SHOW_PROSPECTS_AND_CUSTOMERS?COL[2]:'#236CD2'):DCOL[d]||(info?'#2FA24B':COL[p[3]]);
+  return {radius:focused?10:customer?Math.max(3,r-0.75):info?r+0.5:p[3]===1?r+1:p[3]===6?r-0.5:r,fillColor:color,
+    color:p===sel?'#202124':notes[p[0]]?'#5F6368':'#fff',weight:p===sel||notes[p[0]]?3:1.3,fillOpacity:.95,opacity:1,renderer:rend}}
+const show=p=>filter==='all'||(filter==='field'&&isFieldDoor(p))||(filter==='avail'&&p[3]===1)||(filter==='likely'&&p[3]===6)||(filter==='has'&&p[3]===2)||(filter==='wait'&&(p[3]===3||p[3]===4))||(filter==='todo'&&p[3]===1&&!state[p[0]]);
+const marks=new Map();
+function draw(){layer.clearLayers();marks.clear();let pts;
+  if(SHOW_PROSPECTS_AND_CUSTOMERS){
+    const outcome=dispositionFilter.value;
+    pts=P.filter(p=>outcome==='all'||(state[p[0]]||'unworked')===outcome);
+  }else pts=ROUTES&&!CITY_BOUNDS?P.filter(p=>p[3]===1||showCustomers&&p[3]===2):P.filter(show);
+  if(CITY_BOUNDS)cA.textContent=P.filter(isOpenProspect).length.toLocaleString();
+  pts.sort((a,b)=>(a[3]!==0)-(b[3]!==0)||(a[3]===1)-(b[3]===1));
+  pts.forEach(p=>{const m=L.circleMarker([p[1],p[2]],style(p)).on('click',()=>open(p));
+    const info=stopRoute.get(p);
+    if(info&&info.route===activeRoute)m.bindTooltip(String(info.index+1),{permanent:true,direction:'center',className:'stop-number',opacity:1});
+    m.addTo(layer);marks.set(p,m)})}
+function restyle(){for(const [p,m] of marks)m.setStyle(style(p))}
+map.on('zoomend',restyle);
+function open(p){const prev=sel;sel=p;if(prev&&marks.get(prev))marks.get(prev).setStyle(style(prev));marks.get(p)&&marks.get(p).setStyle(style(p));
+  const outcome=CITY_BOUNDS&&p[3]===1?state[p[0]]:null;
+  const statusColor=DCOL[outcome]||COL[p[3]];
+  cAddr.textContent=p[0]+(p[4]>1?` (${p[4]} units)`:'');
+  cSt.textContent=(dispositionLabels[outcome]||LBL[p[3]])+(p[5]?' · '+p[5]:'');
+  cSt.style.color=statusColor==='#DADCE0'?'#5F6368':statusColor;
+  cDir.href='https://maps.google.com/?daddr='+encodeURIComponent(p[0]);
+  cNote.value=notes[p[0]]||'';
+  cNote.placeholder=state[p[0]]==='callback'?'Go back notes: when to come back, who to ask for':'Add a note for this address';
+  noteStatus.textContent='Notes stay on this browser.';
+  const info=stopRoute.get(p);
+  if(ROUTES){
+    routeNav.hidden=!info;
+    dispos.hidden=!CITY_BOUNDS&&p[3]===2;
+    if(p[3]===2)cSt.textContent='T-Fiber customer · active or pending';
+  }
+  if(info){const count=routeStops[info.route].length;stopLabel.textContent=`Batch ${info.route+1} · Stop ${info.index+1} of ${count}`;prevStop.disabled=info.index===0;nextStop.disabled=info.index===count-1;}
+  dispositionButtons.forEach(b=>{const on=state[p[0]]===b.dataset.d;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));b.style.background=on?DCOL[b.dataset.d]:'';b.style.borderColor=on?DCOL[b.dataset.d]:''});
+  card.classList.add('open')}
+document.querySelector('#card .close').onclick=()=>{card.classList.remove('open');const p=sel;sel=null;p&&marks.get(p)&&marks.get(p).setStyle(style(p))};
+cNote.addEventListener('input',()=>{
+  if(!sel)return;
+  const key=sel[0];
+  if(cNote.value.trim())notes[key]=cNote.value;else delete notes[key];
+  try{localStorage.setItem(NOTES_KEY,JSON.stringify(notes));noteStatus.textContent='Saved on this browser.'}
+  catch(e){noteStatus.textContent='Browser storage is unavailable. Copy this note before closing.'}
+  marks.get(sel)?.setStyle(style(sel));
+});
+dispositionButtons.forEach(b=>b.onclick=()=>{if(!sel)return;const d=b.dataset.d;
+  const previous=state[sel[0]];
+  if(previous===d)delete state[sel[0]];else state[sel[0]]=d;
+  try{save();}catch(e){
+    if(previous)state[sel[0]]=previous;else delete state[sel[0]];
+    noteStatus.textContent='Browser storage is unavailable. The outcome was not saved.';
+    return;
+  }
+  if(CITY_BOUNDS||(SHOW_PROSPECTS_AND_CUSTOMERS&&dispositionFilter.value!=='all'))draw();
+  open(sel);if(state[sel[0]]==='callback')cNote.focus()});
+dispositionFilter.onchange=()=>{card.classList.remove('open');sel=null;draw()};
+function setFilter(value){
+  filter=value;
+  document.querySelectorAll('button.chip').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.f===value)));
+}
+document.querySelectorAll('button.chip').forEach(c=>c.onclick=()=>{
+  setFilter(c.dataset.f);
+  card.classList.remove('open');sel=null;draw();
+  if(CITY_BOUNDS&&(filter==='all'||filter==='unchecked'))fitMap(CITY_BOUNDS,16);
+});
+baseToggle.onclick=()=>{if(map.hasLayer(sat)){map.removeLayer(sat);streets.addTo(map);baseToggle.textContent='Satellite'}else{map.removeLayer(streets);sat.addTo(map);baseToggle.textContent='Map'}};
+let me=null;locBtn.onclick=()=>map.locate({setView:true,maxZoom:17});
+map.on('locationfound',e=>{if(me)me.setLatLng(e.latlng);else me=L.circleMarker(e.latlng,{radius:7,color:'#fff',weight:2,fillColor:'#1A73E8',fillOpacity:1}).addTo(map)});
+function place(){const h=document.getElementById('top').offsetHeight;baseToggle.style.top=(h+10)+'px';locBtn.style.top=(h+52)+'px'}
+function territoryOutline(stops){
+  const points=stops.map(p=>[p[2],p[1]]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  function half(ordered){const edge=[];for(const p of ordered){while(edge.length>=2&&cross(edge.at(-2),edge.at(-1),p)<=0)edge.pop();edge.push(p)}return edge.slice(0,-1)}
+  const corners=[...half(points),...half([...points].reverse())];
+  const bounds=L.latLngBounds(stops.map(p=>[p[1],p[2]]));
+  const center=bounds.getCenter();
+  if(corners.length<3){
+    const padding=.0002;
+    return [[bounds.getSouth()-padding,bounds.getWest()-padding],[bounds.getSouth()-padding,bounds.getEast()+padding],
+      [bounds.getNorth()+padding,bounds.getEast()+padding],[bounds.getNorth()+padding,bounds.getWest()-padding]];
+  }
+  return corners.map(([lon,lat])=>{
+    const meters=center.distanceTo([lat,lon]);
+    const scale=meters?1+20/meters:1;
+    return [center.lat+(lat-center.lat)*scale,center.lng+(lon-center.lng)*scale];
+  });
+}
+const outlines=routeStops.map(territoryOutline);
+function drawTerritories(){
+  territoryLayer.clearLayers();
+  ROUTES.forEach((route,index)=>{
+    const color=areaColors[index%areaColors.length];
+    const overview=activeRoute===null;
+    const focused=index===activeRoute;
+    L.polygon(outlines[index],{pane:'territories',color,weight:focused?3:1.8,opacity:(overview||focused) ? .92 : .42,fillOpacity:(overview||focused) ? .19 : .07})
+      .on('click',()=>selectRoute(index)).addTo(territoryLayer);
+    L.polyline(route.walks||route.path,{pane:'territories',color,weight:focused?3.5:2,opacity:focused ? .88 : overview ? .55 : .2,interactive:false}).addTo(territoryLayer);
+    if(focused&&route.transfers?.length)L.polyline(route.transfers,{pane:'territories',color,weight:2,opacity:.65,dashArray:'5 5',interactive:false}).addTo(territoryLayer);
+  });
+}
+function drawAreaLabels(){
+  areaLabels.clearLayers();
+  if(!ROUTES||activeRoute!==null)return;
+  const used=[];
+  const size=map.getSize();
+  const top=document.getElementById('top').offsetHeight;
+  const offsets=[L.point(0,0)];
+  for(const radius of [24,36,50,66]){
+    for(let step=0;step<12;step++){
+      const angle=step*Math.PI/6;
+      offsets.push(L.point(Math.cos(angle)*radius,Math.sin(angle)*radius));
+    }
+  }
+  ROUTES.forEach((route,index)=>{
+    const center=L.latLngBounds(outlines[index]).getCenter();
+    const origin=map.latLngToContainerPoint(center);
+    if(origin.x<0||origin.x>size.x||origin.y<top||origin.y>size.y)return;
+    let position=origin;
+    for(const offset of offsets){
+      const candidate=origin.add(offset);
+      if(candidate.x<16||candidate.x>size.x-16||candidate.y<top+16||candidate.y>size.y-24)continue;
+      if(used.every(point=>Math.abs(point.x-candidate.x)>=30||Math.abs(point.y-candidate.y)>=30)){position=candidate;break;}
+    }
+    used.push(position);
+    const anchor=map.containerPointToLatLng(position);
+    const color=areaColors[index%areaColors.length];
+    if(position.distanceTo(origin)>2){
+      L.polyline([center,anchor],{pane:'territories',color,weight:1.5,interactive:false}).addTo(areaLabels);
+    }
+    const icon=L.divIcon({className:'area-number',html:`<span style="--area:${color}">${index+1}</span>`,iconSize:[26,26]});
+    L.marker(anchor,{icon,title:`Batch ${index+1}: ${route.name} (${route.count} leads)`}).on('click',()=>selectRoute(index)).addTo(areaLabels);
+  });
+}
+function fitMap(bounds,maxZoom){
+  map.fitBounds(bounds,{paddingTopLeft:[28,document.getElementById('top').offsetHeight+24],paddingBottomRight:[28,35],maxZoom,animate:false});
+}
+function selectRoute(index){
+  activeRoute=index;
+  const route=index===null?null:ROUTES[index];
+  routeSelect.value=route?String(index):'all';
+  startRoute.hidden=!route;
+  if(CITY_BOUNDS){setFilter('field');fitAll.hidden=!route;}
+  routeDetail.textContent=route?`${route.count} available${route.transfers?.length?' · dashed lines link walking sections':''}`:'Colored pins are leads. Blue pins are customers.';
+  card.classList.remove('open');sel=null;
+  drawTerritories();draw();place();
+  const routePaths=route&&(route.walks?[...route.walks,...route.transfers].flat():route.path);
+  const outline=route?[...outlines[index],...routePaths]:CITY_BOUNDS?P.filter(isFieldDoor).map(p=>[p[1],p[2]]):outlines.flat();
+  const bounds=outline.length?L.latLngBounds(outline):CITY_BOUNDS;
+  if(bounds)fitMap(bounds,route?17:15);
+  drawAreaLabels();
+}
+function goToStop(p){
+  if(!p)return;
+  open(p);
+  map.panInside([p[1],p[2]],{paddingTopLeft:[24,document.getElementById('top').offsetHeight+24],paddingBottomRight:[24,card.offsetHeight+28]});
+}
+function downloadNotes(){
+  const outcome={noanswer:'Not home',callback:'Go back',notint:'Not interested',sold:'Sold'};
+  const lines=[];
+  for(const route of ROUTES){
+    const doors=P.slice(route.first,route.first+route.count).filter(p=>notes[p[0]]||state[p[0]]);
+    if(!doors.length)continue;
+    lines.push(route.name);
+    for(const [key] of doors){
+      lines.push(state[key]?`${key} [${outcome[state[key]]}]`:key);
+      if(notes[key])lines.push(notes[key]);
+    }
+    lines.push('');
+  }
+  const routedKeys=new Set(routeStops.flat().map(p=>p[0]));
+  const unassigned=[...new Set([...Object.keys(notes),...Object.keys(state)])].filter(key=>!routedKeys.has(key));
+  if(unassigned.length){
+    lines.push('Other Austin door notes');
+    for(const key of unassigned){
+      lines.push(state[key]?`${key} [${outcome[state[key]]}]`:key);
+      if(notes[key])lines.push(notes[key]);
+    }
+  }
+  if(!lines.length){alert('Add a note or door outcome before exporting.');return;}
+  const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download='silvis-moline-door-notes.txt';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function renderLeadList(){
+  const query=addressSearch.value.trim().toLowerCase();
+  leadListBody.replaceChildren();
+  if(CITY_BOUNDS){
+    const addresses=query?P.filter(p=>(p[6]||p[0]).toLowerCase().includes(query)):P.filter(show);
+    if(!addresses.length){
+      leadListBody.textContent=query?'No matching addresses.':'No doors in this view. Search for an address or choose another filter.';
+      return;
+    }
+    const visibleRows=addresses.slice(0,100);
+    if(visibleRows.length<addresses.length){
+      const summary=document.createElement('p');
+      summary.textContent=`Showing ${visibleRows.length} of ${addresses.length.toLocaleString()} addresses. Search to narrow the list.`;
+      leadListBody.append(summary);
+    }
+    for(const p of visibleRows){
+      const button=document.createElement('button');
+      button.type='button';button.className='lead-row';button.textContent=p[0];
+      const badge=document.createElement('small');
+      const stop=stopRoute.get(p);
+      const outcome=p[3]===1&&dispositionLabels[state[p[0]]];
+      badge.textContent=outcome||(stop?`Batch ${stop.route+1} · Stop ${stop.index+1}`:p[3]===1?'Available':p[3]===2?'Customer':LBL[p[3]]);
+      button.append(badge);
+      button.onclick=()=>{
+        leadList.hidden=true;
+        if(!show(p)){setFilter('all');draw();}
+        map.setView([p[1],p[2]],Math.max(map.getZoom(),17));
+        goToStop(p);
+      };
+      leadListBody.append(button);
+    }
+    return;
+  }
+  routeStops.forEach((stops,index)=>{
+    const matches=stops.map((p,stop)=>({p,stop})).filter(({p})=>p[0].toLowerCase().includes(query));
+    if(!matches.length)return;
+    const heading=document.createElement('h3');
+    heading.textContent=`Batch ${index+1} · ${ROUTES[index].name} (${stops.length})`;
+    leadListBody.append(heading);
+    for(const {p,stop} of matches){
+      const button=document.createElement('button');
+      button.type='button';button.className='lead-row';
+      const sequence=document.createElement('span');sequence.className='stop-sequence';sequence.textContent=String(stop+1);
+      button.append(sequence,document.createTextNode(p[0]));
+      if(notes[p[0]]){const flag=document.createElement('small');flag.textContent='Note';button.append(flag);}
+      button.onclick=()=>{leadList.hidden=true;goToStop(p);};
+      leadListBody.append(button);
+    }
+  });
+  if(!leadListBody.childElementCount)leadListBody.textContent='No confirmed lead matches that address.';
+}
+if(ROUTES){
+  if(CITY_BOUNDS){
+    cA.nextElementSibling.textContent='open prospects';
+    routeSelect.hidden=!ROUTES.length;
+    toggleCustomers.hidden=true;
+    fitAll.textContent='Clear route';
+    showLeadList.textContent='Find a door';
+    leadListTitle.textContent='Find a door';
+  }else{
+    mapTitle.textContent='Silvis + Moline Rep Map';
+    mapSubtitle.textContent=`${ROUTES.length} batches of ${ROUTES[0].count} confirmed leads`;
+    document.getElementById('chips').hidden=true;document.getElementById('legend').hidden=true;
+  }
+  L.control.zoom({position:'bottomright'}).addTo(map);
+  customerPillLabel.textContent='customers';cW.parentElement.hidden=true;
+  routeControls.hidden=false;repStatus.hidden=Boolean(CITY_BOUNDS)&&!ROUTES.length;
+  routeSelect.add(new Option(CITY_BOUNDS?`All ${ROUTES.length} batches`:`All ${ROUTES.length} batches · ${cnt[1]} available`,'all'));
+  ROUTES.forEach((route,i)=>routeSelect.add(new Option(`Batch ${i+1} · ${route.name} (${route.count})`,String(i))));
+  routeSelect.onchange=()=>selectRoute(routeSelect.value==='all'?null:Number(routeSelect.value));
+  fitAll.onclick=()=>{showCustomers=true;toggleCustomers.setAttribute('aria-pressed','true');selectRoute(null);};
+  startRoute.onclick=()=>{if(activeRoute!==null)goToStop(routeStops[activeRoute][0]);};
+  toggleCustomers.onclick=()=>{showCustomers=!showCustomers;toggleCustomers.setAttribute('aria-pressed',String(showCustomers));draw();};
+  showLeadList.onclick=()=>{leadList.hidden=false;addressSearch.value='';renderLeadList();closeLeadList.focus();};
+  closeLeadList.onclick=()=>{leadList.hidden=true;showLeadList.focus();};
+  addressSearch.oninput=renderLeadList;
+  function moveStop(offset){const info=stopRoute.get(sel);if(info)goToStop(routeStops[info.route][info.index+offset]);}
+  prevStop.onclick=()=>moveStop(-1);
+  nextStop.onclick=()=>moveStop(1);
+  exportNotes.onclick=downloadNotes;
+  map.on('moveend resize',drawAreaLabels);
+  selectRoute(null);
+}else{
+  place();draw();
+  const visible=SHOW_PROSPECTS_AND_CUSTOMERS?P:P.filter(p=>p[3]===1);
+  if(visible.length){
+    const bounds=L.latLngBounds(visible.map(p=>[p[1],p[2]]));
+    if(SHOW_PROSPECTS_AND_CUSTOMERS)fitMap(bounds,15);
+    else map.fitBounds(bounds,{padding:[30,30],maxZoom:15});
+  }
+}
+addEventListener('resize',place);
+</script>
+</body>
+</html>
